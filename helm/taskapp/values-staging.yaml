@@ -29,6 +29,9 @@ serviceMonitor:
 prometheusRule:
   enabled: true
 
+networkPolicy:
+  enabled: true
+
 # Only staging ships the dashboard (fixed uid); it can switch to the prod namespace.
 grafanaDashboard:
   enabled: true
