@@ -35,3 +35,6 @@ serviceMonitor:
 
 prometheusRule:
   enabled: true
+
+networkPolicy:
+  enabled: true

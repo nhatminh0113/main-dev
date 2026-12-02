@@ -250,13 +250,93 @@ jobs:
       - name: Lint (tflint)
         run: tflint --format compact
 
+  # Trivy misconfiguration scan (Dockerfile, Helm, Terraform) and dependency scan (pip, npm).
+  # Fixable HIGH/CRITICAL findings fail the job; every finding goes to the Security tab as SARIF.
+  security:
+    name: Security (Trivy config + fs, SARIF)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload-sarif only
+    env:
+      TRIVY_VERSION: v0.76.0
+      # The chart refuses to render without an image tag and a host: give Trivy dummy values
+      # and the prod values with NetworkPolicy on, i.e. what actually runs.
+      TRIVY_HELM_VALUES: helm/taskapp/values-prod.yaml
+      TRIVY_HELM_SET: image.tag=sha-0000000,ingress.host=app.example.internal
+      TRIVY_SKIP_DIRS: infra/k8s-test
+      TRIVY_SKIP_VERSION_CHECK: "true"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Misconfiguration scan (SARIF, all severities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: .
+          format: sarif
+          output: trivy-config.sarif
+          exit-code: "0"
+
+      - name: Dependency scan (SARIF, all severities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: sarif
+          output: trivy-fs.sarif
+          exit-code: "0"
+
+      # Fork PRs get a read-only token, so only same-repo events upload.
+      - name: Upload config results to the Security tab
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-config.sarif
+          category: trivy-config
+
+      - name: Upload dependency results to the Security tab
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      - name: Gate on misconfigurations (HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          format: table
+          exit-code: "1"
+
+      - name: Gate on dependencies (fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+
   # Build once, deploy many: a push to develop builds, scans and pushes sha-<7> plus a
   # tree-<12> tag (git tree hash of the build context app/<component>). A push to main whose
   # build context matches an existing tree-* tag re-tags that exact manifest as sha-<main7>
   # (same digest, no rebuild) after a fresh Trivy scan; otherwise it builds as usual.
   image:
     name: Image ${{ matrix.component }} (${{ github.event_name == 'push' && 'build or promote + Trivy + push' || 'build + Trivy' }})
-    needs: [backend, frontend, helm, migrations]
+    needs: [backend, frontend, helm, migrations, security]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
