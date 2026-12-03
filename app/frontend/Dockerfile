@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---------- build: type-check and bundle the SPA ----------
-FROM node:24.22.0-alpine3.24 AS build
+FROM node:26.13.1-alpine3.24 AS build
 
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
