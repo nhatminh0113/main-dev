@@ -7,7 +7,10 @@
 # Required environment (never passed on the command line, never printed):
 #   IMAGE_TAG            image tag for both components, sha-<7 hex>
 #   DB_PASSWORD          PostgreSQL password, hex only (it is placed in DATABASE_URL), e.g. openssl rand -hex 32
-# Optional: RELEASE (taskapp), CHART (./helm/taskapp), HELM_TIMEOUT (5m).
+# Optional:
+#   BACKEND_DIGEST       immutable sha256:... digest for backend/worker image
+#   FRONTEND_DIGEST      immutable sha256:... digest for frontend image
+#   RELEASE (taskapp), CHART (./helm/taskapp), HELM_TIMEOUT (5m).
 #
 # Secret taskapp-db (key password) is written to a private temp dir, loaded with --from-file and
 # applied; the dir is removed on exit.
@@ -34,6 +37,16 @@ helm_timeout="${HELM_TIMEOUT:-5m}"
 [[ "${DB_PASSWORD:-}" =~ ^[0-9A-Fa-f]{32,}$ ]] \
   || bad "DB_PASSWORD must be at least 32 hex characters (openssl rand -hex 32)"
 
+digest_args=()
+if [[ -n "${BACKEND_DIGEST:-}" ]]; then
+  [[ "${BACKEND_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || bad "BACKEND_DIGEST must match sha256:<64 hex chars>"
+  digest_args+=(--set "image.digests.backend=${BACKEND_DIGEST}")
+fi
+if [[ -n "${FRONTEND_DIGEST:-}" ]]; then
+  [[ "${FRONTEND_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || bad "FRONTEND_DIGEST must match sha256:<64 hex chars>"
+  digest_args+=(--set "image.digests.frontend=${FRONTEND_DIGEST}")
+fi
+
 for tool in kubectl helm; do
   command -v "${tool}" >/dev/null 2>&1 || bad "${tool} not found in PATH"
 done
@@ -56,6 +69,7 @@ helm upgrade --install "${release}" "${chart}" \
   -f "${values_file}" \
   --set "image.tag=${IMAGE_TAG}" \
   --set "ingress.host=${host}" \
+  ${digest_args[@]+"${digest_args[@]}"} \
   --rollback-on-failure --wait --timeout "${helm_timeout}"
 
 helm -n "${namespace}" status "${release}" | sed -n '1,6p'

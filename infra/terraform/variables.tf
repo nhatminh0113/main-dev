@@ -64,3 +64,15 @@ variable "deployer_api_server" {
   type        = string
   default     = "https://127.0.0.1:6443"
 }
+
+variable "alert_webhook_url" {
+  description = "Optional Alertmanager webhook URL for operational alerts (leave empty to keep alerts in the Alertmanager/Grafana UI only)."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.alert_webhook_url == "" || can(regex("^https?://", var.alert_webhook_url))
+    error_message = "alert_webhook_url must be empty or start with http:// or https://."
+  }
+}

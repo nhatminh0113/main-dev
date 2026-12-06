@@ -512,6 +512,8 @@ jobs:
       BASE_DOMAIN: ${{ vars.BASE_DOMAIN }}
       HOST: staging.${{ vars.BASE_DOMAIN }}
       IMAGE_TAG: ${{ needs.image.outputs.image_tag }}
+      BACKEND_DIGEST: ${{ needs.image.outputs.backend_digest }}
+      FRONTEND_DIGEST: ${{ needs.image.outputs.frontend_digest }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -547,6 +549,8 @@ jobs:
           {
             echo "### Staging deployed"
             echo "- Image tag: \`${IMAGE_TAG}\`"
+            echo "- Backend digest: \`${BACKEND_DIGEST}\`"
+            echo "- Frontend digest: \`${FRONTEND_DIGEST}\`"
             echo "- URL: https://${HOST}"
             echo "- Helm revision: ${revision}"
           } >> "$GITHUB_STEP_SUMMARY"

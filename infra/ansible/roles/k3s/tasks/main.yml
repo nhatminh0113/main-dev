@@ -30,6 +30,15 @@
     group: root
     mode: "0755"
 
+- name: Write the k3s API audit policy
+  ansible.builtin.template:
+    src: audit-policy.yaml.j2
+    dest: "{{ k3s_audit_policy_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart k3s
+
 - name: Write the k3s server configuration
   ansible.builtin.template:
     src: config.yaml.j2

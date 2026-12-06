@@ -108,7 +108,19 @@ check "empty host: helm not called" no_helm
 run -- staging
 check "wrong argument count fails" test "${rc}" -ne 0
 
-# --- 8. helm failure ---------------------------------------------------------------------------
+# --- 8. optional image digests -----------------------------------------------------------------
+digest_a="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+digest_b="sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+run BACKEND_DIGEST="${digest_a}" FRONTEND_DIGEST="${digest_b}" -- "${args_ok[@]}"
+check "valid digests exit 0" test "${rc}" -eq 0
+check "backend digest passed to helm" log_has "--set image.digests.backend=${digest_a}"
+check "frontend digest passed to helm" log_has "--set image.digests.frontend=${digest_b}"
+
+run BACKEND_DIGEST="sha256:not-valid" -- "${args_ok[@]}"
+check "invalid digest fails" test "${rc}" -ne 0
+check "invalid digest: helm not called" no_helm
+
+# --- 9. helm failure ---------------------------------------------------------------------------
 run STUB_HELM_EXIT=1 -- "${args_ok[@]}"
 check "helm failure propagates" test "${rc}" -ne 0
 check "helm failure: deploy dir removed" no_temp_left
