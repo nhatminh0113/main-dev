@@ -12,7 +12,7 @@ RUN npm run build
 
 
 # ---------- runtime: static files served by unprivileged nginx (port 8080) ----------
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24
 
 # Where /api is proxied when the frontend is used on its own (Docker Compose).
 # On Kubernetes the Ingress routes /api to the backend before it reaches nginx.
