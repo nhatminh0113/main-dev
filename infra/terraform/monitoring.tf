@@ -185,6 +185,13 @@ resource "helm_release" "kube_prometheus_stack" {
       "grafana.ini" = {
         server = { root_url = "https://${local.grafana_host}" }
       }
+      additionalDataSources = [{
+        name   = "Loki"
+        type   = "loki"
+        uid    = "loki"
+        url    = "http://loki.${local.monitoring_ns}.svc.cluster.local:3100"
+        access = "proxy"
+      }]
       ingress = {
         enabled          = true
         ingressClassName = "traefik"
@@ -222,5 +229,110 @@ resource "helm_release" "kube_prometheus_stack" {
     helm_release.dashboard_auth,
     helm_release.cluster_issuers,
     kubernetes_secret_v1.grafana_admin,
+  ]
+}
+
+# Centralized log storage (Grafana Loki in lightweight SingleBinary mode for the 6 GB RAM VM).
+resource "helm_release" "loki" {
+  name       = "loki"
+  namespace  = local.monitoring_ns
+  repository = "https://grafana.github.io/helm-charts"
+  chart      = "loki"
+  version    = var.loki_chart_version
+
+  wait    = true
+  timeout = 600
+
+  values = [yamlencode({
+    deploymentMode = "SingleBinary"
+
+    loki = {
+      auth_enabled = false
+      commonConfig = {
+        replication_factor = 1
+      }
+      storage = {
+        type = "filesystem"
+      }
+      schemaConfig = {
+        configs = [{
+          from         = "2024-04-01"
+          store        = "tsdb"
+          object_store = "filesystem"
+          schema       = "v13"
+          index = {
+            prefix = "loki_index_"
+            period = "24h"
+          }
+        }]
+      }
+      compactor = {
+        retention_enabled    = true
+        delete_request_store = "filesystem"
+      }
+      limits_config = {
+        retention_period           = "72h"
+        reject_old_samples         = true
+        reject_old_samples_max_age = "72h"
+      }
+    }
+
+    singleBinary = {
+      replicas = 1
+      resources = {
+        requests = { cpu = "50m", memory = "128Mi" }
+        limits   = { memory = "384Mi" }
+      }
+      persistence = {
+        enabled      = true
+        storageClass = "local-path"
+        size         = "2Gi"
+      }
+    }
+
+    backend      = { replicas = 0 }
+    read         = { replicas = 0 }
+    write        = { replicas = 0 }
+    gateway      = { enabled = false }
+    chunksCache  = { enabled = false }
+    resultsCache = { enabled = false }
+    lokiCanary   = { enabled = false }
+    test         = { enabled = false }
+    minio        = { enabled = false }
+  })]
+
+  depends_on = [
+    kubernetes_namespace_v1.this["monitoring"],
+  ]
+}
+
+# Log collector DaemonSet shipping container stdout logs from the node into Loki.
+resource "helm_release" "promtail" {
+  name       = "promtail"
+  namespace  = local.monitoring_ns
+  repository = "https://grafana.github.io/helm-charts"
+  chart      = "promtail"
+  version    = var.promtail_chart_version
+
+  wait    = true
+  timeout = 300
+
+  values = [yamlencode({
+    config = {
+      clients = [{
+        url = "http://loki.${local.monitoring_ns}.svc.cluster.local:3100/loki/api/v1/push"
+      }]
+    }
+    resources = {
+      requests = { cpu = "10m", memory = "48Mi" }
+      limits   = { memory = "128Mi" }
+    }
+    tolerations = [{
+      operator = "Exists"
+    }]
+  })]
+
+  depends_on = [
+    helm_release.loki,
   ]
 }
