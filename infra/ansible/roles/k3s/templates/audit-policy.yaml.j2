@@ -1,0 +1,43 @@
+# {{ ansible_managed }}
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # Drop high-volume read-only probes, metrics, leases and watches.
+  - level: None
+    nonResourceURLs:
+      - /healthz*
+      - /readyz*
+      - /livez*
+      - /metrics
+      - /version
+  - level: None
+    resources:
+      - group: ""
+        resources: ["events"]
+      - group: "coordination.k8s.io"
+        resources: ["leases"]
+      - group: "discovery.k8s.io"
+        resources: ["endpointslices"]
+  - level: None
+    verbs: ["get", "list", "watch"]
+    users:
+      - "system:kube-proxy"
+      - "system:kube-scheduler"
+      - "system:kube-controller-manager"
+      - "system:apiserver"
+  # Record metadata (who, when, verb, resource) for secrets, RBAC, workloads and execs.
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "configmaps", "serviceaccounts", "namespaces", "pods/exec", "pods/attach", "pods/portforward"]
+      - group: "rbac.authorization.k8s.io"
+        resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+      - group: "apps"
+        resources: ["deployments", "statefulsets"]
+      - group: "networking.k8s.io"
+        resources: ["ingresses", "networkpolicies"]
+  # Catch-all for mutating API calls.
+  - level: Metadata
+    verbs: ["create", "update", "patch", "delete", "deletecollection"]

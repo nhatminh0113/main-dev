@@ -39,7 +39,15 @@ app.kubernetes.io/component: {{ .component }}
 {{/* Full image reference for an app component. Usage: include "taskapp.image" (dict "ctx" $ "component" "backend") */}}
 {{- define "taskapp.image" -}}
 {{- $v := .ctx.Values.image -}}
+{{- $digest := "" -}}
+{{- if $v.digests -}}
+{{- $digest = index $v.digests .component | default "" -}}
+{{- end -}}
+{{- if $digest -}}
+{{- printf "%s/%s/taskapp-%s:%s@%s" $v.registry (lower $v.owner) .component (include "taskapp.imageTag" .ctx) $digest -}}
+{{- else -}}
 {{- printf "%s/%s/taskapp-%s:%s" $v.registry (lower $v.owner) .component (include "taskapp.imageTag" .ctx) -}}
+{{- end -}}
 {{- end }}
 
 {{- define "taskapp.postgresHost" -}}

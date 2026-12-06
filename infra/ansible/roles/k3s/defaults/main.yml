@@ -26,3 +26,10 @@ k3s_ready_delay: 10
 k3s_kubeconfig_local_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/config-vps"
 # The API is reached through scripts/tunnel.sh (port 6443 stays closed in UFW).
 k3s_kubeconfig_server: https://127.0.0.1:6443
+
+# Kubernetes API audit logging (rotated locally to bound disk usage on the single VM).
+k3s_audit_policy_path: /etc/rancher/k3s/audit-policy.yaml
+k3s_audit_log_path: /var/log/k3s-audit.log
+k3s_audit_log_maxage: 7
+k3s_audit_log_maxbackup: 3
+k3s_audit_log_maxsize: 20

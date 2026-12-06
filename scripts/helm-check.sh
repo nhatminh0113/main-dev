@@ -243,4 +243,17 @@ echo "==> rendered image references"
 helm template taskapp "${CHART}" -f "${CHART}/values-prod.yaml" \
   --set image.tag="${TAG}" --set ingress.host=app.example.test | grep -E '^\s+image:' | sort -u
 
+digest_a="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+digest_b="sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+digest_render="$(helm template taskapp "${CHART}" -n prod -f "${CHART}/values-prod.yaml" \
+  --set image.tag="${TAG}" --set ingress.host=app.example.test \
+  --set "image.digests.backend=${digest_a}" --set "image.digests.frontend=${digest_b}")"
+expect_in "backend and worker pin to backend digest when provided" \
+  "$(render_doc Deployment taskapp-backend <<<"${digest_render}")" "@${digest_a}"
+expect_in "worker shares pinned backend digest" \
+  "$(render_doc Deployment taskapp-worker <<<"${digest_render}")" "@${digest_a}"
+expect_in "frontend pins to frontend digest when provided" \
+  "$(render_doc Deployment taskapp-frontend <<<"${digest_render}")" "@${digest_b}"
+kubeconform_check <<<"${digest_render}"
+
 echo "All Helm checks passed."
