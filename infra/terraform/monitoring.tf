@@ -112,14 +112,42 @@ resource "helm_release" "kube_prometheus_stack" {
       }
     }
 
-    alertmanager = {
-      alertmanagerSpec = {
-        resources = {
-          requests = { cpu = "10m", memory = "48Mi" }
-          limits   = { memory = "128Mi" }
+    alertmanager = merge(
+      {
+        alertmanagerSpec = {
+          resources = {
+            requests = { cpu = "10m", memory = "48Mi" }
+            limits   = { memory = "128Mi" }
+          }
+        }
+      },
+      var.alert_webhook_url == "" ? {} : {
+        config = {
+          global = { resolve_timeout = "5m" }
+          route = {
+            group_by        = ["alertname", "namespace", "severity"]
+            group_wait      = "30s"
+            group_interval  = "5m"
+            repeat_interval = "1h"
+            receiver        = "ops-webhook"
+            routes = [{
+              matchers = ["alertname = \"Watchdog\""]
+              receiver = "null"
+            }]
+          }
+          receivers = [
+            { name = "null" },
+            {
+              name = "ops-webhook"
+              webhook_configs = [{
+                url           = var.alert_webhook_url
+                send_resolved = true
+              }]
+            }
+          ]
         }
       }
-    }
+    )
 
     prometheusOperator = {
       resources = {

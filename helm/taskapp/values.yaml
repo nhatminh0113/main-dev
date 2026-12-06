@@ -7,6 +7,10 @@ image:
   owner: nhatminh0113
   # Immutable tag built by CI, e.g. sha-affc581. Required; "latest" is rejected.
   tag: ""
+  # Optional immutable digests (sha256:...) passed by CD for pinned deployment.
+  digests:
+    backend: ""
+    frontend: ""
   pullPolicy: IfNotPresent
 
 backend:
