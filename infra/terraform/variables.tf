@@ -26,6 +26,18 @@ variable "kube_prometheus_stack_chart_version" {
   default     = "93.3.1"
 }
 
+variable "loki_chart_version" {
+  description = "Grafana Loki Helm chart version (https://grafana.github.io/helm-charts)."
+  type        = string
+  default     = "7.7.0"
+}
+
+variable "promtail_chart_version" {
+  description = "Grafana Promtail Helm chart version (https://grafana.github.io/helm-charts)."
+  type        = string
+  default     = "6.17.1"
+}
+
 variable "grafana_admin_password" {
   description = "Password of the Grafana admin user (stored in a Kubernetes Secret, not in Helm values)."
   type        = string
